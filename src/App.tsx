@@ -90,16 +90,16 @@ function Shell() {
           </button>
           <input value={query} onChange={e => { setQuery(e.target.value); if (location.pathname !== "/") navigate("/"); }} placeholder="ابحث عن منتج أو متجر..." className="order-3 w-full sm:order-none sm:w-auto sm:grow bg-white text-black rounded-xl px-4 py-2 outline-none" />
           <button onClick={() => navigate("/cart")} className="font-bold whitespace-nowrap">🛒 السلة {cartCount > 0 && <span className="bg-gold text-bayyin rounded-full px-2">{cartCount}</span>}</button>
-          <button onClick={() => navigate("/sell")} className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap">بيع على بيّن</button>
+          <button onClick={() => navigate("/sell")} className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap text-sm sm:text-base">بيع على بيّن</button>
         </div>
-        <nav className="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto text-sm font-bold">
+        <nav className="hidden sm:flex max-w-6xl mx-auto px-4 pb-3 gap-2 text-sm font-bold">
           {[["الرئيسية","/"],["السوق","/"],["السلة","/cart"],["إتمام الطلب","/checkout"],["لوحة البائع","/sell"]].map(([label,path]) => (
             <button key={label} onClick={() => navigate(path)} className={`px-4 py-1.5 rounded-full whitespace-nowrap ${location.pathname === path ? "bg-gold text-bayyin" : "bg-white/10"}`}>{label}</button>
           ))}
         </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 w-full grow">
+      <main className="max-w-6xl mx-auto px-4 py-6 pb-24 sm:pb-6 w-full grow">
         {location.pathname === "/" && <>
           <section className="bg-bayyin text-white rounded-3xl p-5 sm:p-8 mb-6">
             <h1 className="font-black text-2xl sm:text-4xl mb-2">كل منتج بسعره النهائي، من غير «السعر على الخاص»</h1>
@@ -273,7 +273,17 @@ function Shell() {
         </div>}
       </main>
       {toast && <button onClick={() => navigate("/cart")} className="fixed bottom-5 right-5 left-5 sm:left-auto z-20 bg-bayyin text-white font-black px-6 py-4 rounded-2xl shadow-xl">{toast} — افتح السلة</button>}
-      <footer className="bg-bayyin text-white/80 text-center py-6 font-semibold">بيّن © 2026 — السعر واضح من الأول</footer>
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-20 bg-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="grid grid-cols-4">
+          {[["🏠","الرئيسية","/"],["🛍️","السوق","/"],["🛒","السلة","/cart"],["🏪","متجري","/sell"]].map(([icon,label,path]) => (
+            <button key={label} onClick={() => navigate(path)} className={`py-2.5 flex flex-col items-center gap-0.5 text-xs font-bold ${location.pathname === path && label !== "السوق" ? "text-bayyin" : "text-black/55"}`}>
+              <span className="text-xl leading-none">{icon}{label === "السلة" && cartCount > 0 ? <span className="bg-gold text-bayyin rounded-full px-1.5 text-[11px] align-top">{cartCount}</span> : null}</span>
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
+      <footer className="bg-bayyin hidden sm:block text-white/80 text-center py-6 font-semibold">بيّن © 2026 — السعر واضح من الأول</footer>
     </div>
   );
 }
