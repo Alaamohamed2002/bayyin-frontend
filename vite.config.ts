@@ -2,6 +2,6 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 export default defineConfig({
+  base: '/bayyin-frontend/',
   plugins: [react(), tailwindcss()],
-  base: process.env.GITHUB_ACTIONS ? '/bayyin-frontend/' : '/',
 })

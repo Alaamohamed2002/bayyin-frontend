@@ -1,44 +1,217 @@
-import { useState } from "react";
-import { categories, products } from "./data/products";
-import ProductCard from "./components/ProductCard";
+import { useMemo, useState } from "react";
+import { categories, products, type Product } from "./data/products";
+
+type View = "home" | "product" | "cart" | "checkout" | "tracking";
+interface CartItem { product: Product; qty: number; color: string }
+const money = (n: number) => n.toLocaleString("ar-EG") + " ج.م";
+
+function Card({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onAdd: () => void }) {
+  return (
+    <article className="bg-white rounded-2xl shadow-sm overflow-hidden border border-black/5 flex flex-col">
+      <button onClick={onOpen} className="bg-cream h-36 grid place-items-center text-6xl relative w-full">
+        {p.emoji}
+        {p.stock === 0 && <span className="absolute top-2 right-2 bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full">نفد</span>}
+        {p.stock > 0 && p.stock <= 3 && <span className="absolute top-2 right-2 bg-gold text-bayyin text-xs font-bold px-2 py-1 rounded-full">فاضل {p.stock} قطع بس</span>}
+      </button>
+      <div className="p-4 flex flex-col gap-1 grow">
+        <button onClick={onOpen} className="font-bold text-right">{p.name}</button>
+        <p className="text-sm text-black/60">{p.store} · {p.city} · ⭐ {p.rating}</p>
+        <p className="text-sm text-black/60">السعر {money(p.price)} + شحن {p.shipping === 0 ? "مجاني" : money(p.shipping)}</p>
+        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
+          <span className="text-bayyin font-black text-lg">{money(p.price + p.shipping)}</span>
+          <button disabled={p.stock === 0} onClick={onAdd} className="bg-bayyin text-white font-bold px-4 py-2 rounded-xl disabled:opacity-40">أضف للسلة</button>
+        </div>
+        <p className="text-xs text-bayyin font-semibold">✓ السعر النهائي شامل الشحن</p>
+      </div>
+    </article>
+  );
+}
+
 export default function App() {
+  const [view, setView] = useState<View>("home");
   const [cat, setCat] = useState("الكل");
   const [query, setQuery] = useState("");
-  const visible = products.filter(p => (cat === "الكل" || p.category === cat) && p.name.includes(query));
+  const [sort, setSort] = useState("featured");
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [color, setColor] = useState("");
+  const [cart, setCart] = useState<CartItem[]>(() => JSON.parse(localStorage.getItem("bayyin-cart") || "[]"));
+  const [orderId, setOrderId] = useState("");
+  const [chat, setChat] = useState<{ from: string; text: string }[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [form, setForm] = useState({ name: "", phone: "", city: "أسيوط", address: "" });
+
+  const saveCart = (c: CartItem[]) => { setCart(c); localStorage.setItem("bayyin-cart", JSON.stringify(c)); };
+  const addToCart = (p: Product, c?: string) => {
+    const col = c || p.colors[0];
+    const found = cart.find(i => i.product.id === p.id && i.color === col);
+    saveCart(found ? cart.map(i => i === found ? { ...i, qty: Math.min(i.qty + 1, p.stock) } : i) : [...cart, { product: p, qty: 1, color: col }]);
+  };
+  const total = cart.reduce((s, i) => s + (i.product.price + i.product.shipping) * i.qty, 0);
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+
+  const visible = useMemo(() => {
+    let list = products.filter(p => (cat === "الكل" || p.category === cat) && (p.name.includes(query) || p.store.includes(query)));
+    if (sort === "low") list = [...list].sort((a, b) => a.price + a.shipping - (b.price + b.shipping));
+    if (sort === "high") list = [...list].sort((a, b) => b.price + b.shipping - (a.price + a.shipping));
+    if (sort === "rating") list = [...list].sort((a, b) => b.rating - a.rating);
+    return list;
+  }, [cat, query, sort]);
+
+  const openProduct = (p: Product) => { setSelected(p); setColor(p.colors[0]); setChat([{ from: "bot", text: `أهلاً بيك في ${p.store}، اسألني عن السعر أو الشحن أو الألوان.` }]); setView("product"); window.scrollTo(0, 0); };
+  const askBot = () => {
+    if (!selected || !chatInput.trim()) return;
+    const q = chatInput; let a = "هحوّل سؤالك للبائع يرد عليك بنفسه.";
+    if (/سعر|بكام|كام/.test(q)) a = `السعر النهائي ${money(selected.price + selected.shipping)} شامل الشحن، والدفع عند الاستلام.`;
+    else if (/شحن|يوصل|توصيل/.test(q)) a = selected.shipping === 0 ? "الشحن مجاني، والتوصيل من 2 إلى 4 أيام." : `الشحن ${money(selected.shipping)}، والتوصيل من 2 إلى 4 أيام.`;
+    else if (/لون|ألوان|الوان/.test(q)) a = `الألوان المتاحة: ${selected.colors.join("، ")}.`;
+    else if (/متاح|موجود|مخزون/.test(q)) a = selected.stock ? `أيوه متاح، فاضل ${selected.stock} قطع.` : "للأسف نفد حالياً.";
+    setChat([...chat, { from: "me", text: q }, { from: "bot", text: a }]); setChatInput("");
+  };
+  const placeOrder = () => {
+    if (!form.name || form.phone.length < 10 || !form.address) { alert("من فضلك املأ الاسم ورقم موبايل صحيح والعنوان"); return; }
+    setOrderId("BY-" + Math.floor(10000 + Math.random() * 90000)); saveCart([]); setView("tracking"); window.scrollTo(0, 0);
+  };
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen flex flex-col">
       <header className="bg-bayyin text-white sticky top-0 z-10 shadow">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="bg-gold text-bayyin font-black w-10 h-10 grid place-items-center rounded-xl text-xl">ب✓</span>
-            <div className="leading-tight">
-              <p className="font-black text-2xl">بيّن</p>
-              <p className="text-gold text-xs font-bold">السعر واضح من الأول</p>
-            </div>
-          </div>
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="ابحث عن أي منتج..." className="grow bg-white text-black rounded-xl px-4 py-2 outline-none" />
-          <button className="font-bold">🛒 السلة</button>
-          <button className="bg-gold text-bayyin font-bold px-4 py-2 rounded-xl">بيع على بيّن</button>
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+          <button onClick={() => setView("home")} className="flex items-center gap-2 shrink-0">
+            <span className="bg-gold text-bayyin font-black w-10 h-10 grid place-items-center rounded-xl">ب✓</span>
+            <span className="leading-tight text-right">
+              <span className="block font-black text-2xl">بيّن</span>
+              <span className="block text-gold text-[11px] font-bold whitespace-nowrap">السعر واضح من الأول</span>
+            </span>
+          </button>
+          <input value={query} onChange={e => { setQuery(e.target.value); setView("home"); }} placeholder="ابحث عن منتج أو متجر..." className="order-3 w-full sm:order-none sm:w-auto sm:grow bg-white text-black rounded-xl px-4 py-2 outline-none" />
+          <button onClick={() => setView("cart")} className="font-bold whitespace-nowrap">🛒 السلة {cartCount > 0 && <span className="bg-gold text-bayyin rounded-full px-2">{cartCount}</span>}</button>
+          <button className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap">بيع على بيّن</button>
         </div>
       </header>
-      <main className="max-w-6xl mx-auto px-4 py-6">
-        <section className="bg-bayyin text-white rounded-3xl p-6 mb-6">
-          <h1 className="font-black text-3xl mb-2">كل منتج بسعره النهائي، من غير «السعر على الخاص»</h1>
-          <p className="text-white/80">السعر اللي شايفه هو اللي هتدفعه، شامل الشحن، والدفع عند الاستلام.</p>
-        </section>
-        <div className="flex gap-2 flex-wrap mb-6">
-          {categories.map(c => (
-            <button key={c} onClick={() => setCat(c)} className={`px-4 py-2 rounded-full font-bold transition ${cat === c ? "bg-bayyin text-white" : "bg-white border border-black/10"}`}>{c}</button>
-          ))}
-        </div>
-        <h2 className="font-black text-2xl mb-4">عروض اليوم</h2>
-        {visible.length === 0 ? <p className="text-black/60">مفيش منتجات مطابقة لبحثك.</p> : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visible.map(p => <ProductCard key={p.id} p={p} />)}
+
+      <main className="max-w-6xl mx-auto px-4 py-6 w-full grow">
+        {view === "home" && <>
+          <section className="bg-bayyin text-white rounded-3xl p-5 sm:p-8 mb-6">
+            <h1 className="font-black text-2xl sm:text-4xl mb-2">كل منتج بسعره النهائي، من غير «السعر على الخاص»</h1>
+            <p className="text-white/80">السعر اللي شايفه هو اللي هتدفعه، شامل الشحن، والدفع عند الاستلام.</p>
+          </section>
+          <div className="flex gap-2 flex-wrap mb-4">
+            {categories.map(c => <button key={c} onClick={() => setCat(c)} className={`px-4 py-2 rounded-full font-bold ${cat === c ? "bg-bayyin text-white" : "bg-white border border-black/10"}`}>{c}</button>)}
           </div>
-        )}
+          <div className="flex items-center justify-between mb-4 gap-3">
+            <h2 className="font-black text-2xl">عروض اليوم</h2>
+            <select value={sort} onChange={e => setSort(e.target.value)} className="bg-white border border-black/10 rounded-xl px-3 py-2 font-semibold">
+              <option value="featured">الأبرز</option><option value="low">السعر: من الأقل</option>
+              <option value="high">السعر: من الأعلى</option><option value="rating">الأعلى تقييماً</option>
+            </select>
+          </div>
+          {visible.length === 0 ? <p className="text-black/60">مفيش منتجات مطابقة لبحثك.</p> :
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {visible.map(p => <Card key={p.id} p={p} onOpen={() => openProduct(p)} onAdd={() => addToCart(p)} />)}
+            </div>}
+        </>}
+
+        {view === "product" && selected && <div>
+          <button onClick={() => setView("home")} className="font-bold text-bayyin mb-4">→ رجوع للسوق</button>
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-3xl h-72 grid place-items-center text-[9rem] relative">
+              {selected.emoji}
+              {selected.stock > 0 && selected.stock <= 3 && <span className="absolute top-4 right-4 bg-gold text-bayyin text-sm font-bold px-3 py-1 rounded-full">فاضل {selected.stock} قطع بس</span>}
+            </div>
+            <div className="bg-white rounded-3xl p-6">
+              <p className="text-sm text-black/60">{selected.category} · {selected.store} · {selected.city} · ⭐ {selected.rating}</p>
+              <h1 className="font-black text-3xl my-2">{selected.name}</h1>
+              <p className="text-black/70 mb-4">{selected.description}</p>
+              <div className="bg-cream rounded-2xl p-4 mb-4 space-y-1 font-semibold">
+                <p className="flex justify-between"><span>السعر</span><span>{money(selected.price)}</span></p>
+                <p className="flex justify-between"><span>الشحن</span><span>{selected.shipping === 0 ? "مجاني" : money(selected.shipping)}</span></p>
+                <p className="flex justify-between text-bayyin font-black text-xl border-t border-black/10 pt-2"><span>الإجمالي النهائي</span><span>{money(selected.price + selected.shipping)}</span></p>
+              </div>
+              <p className="font-bold mb-2">اختر اللون</p>
+              <div className="flex gap-2 flex-wrap mb-5">
+                {selected.colors.map(c => <button key={c} onClick={() => setColor(c)} className={`px-4 py-2 rounded-full font-bold border ${color === c ? "bg-bayyin text-white" : "bg-white border-black/15"}`}>{c}</button>)}
+              </div>
+              <button disabled={selected.stock === 0} onClick={() => { addToCart(selected, color); setView("cart"); }} className="w-full bg-bayyin text-white font-black py-3 rounded-2xl disabled:opacity-40">
+                {selected.stock === 0 ? "نفد من المخزون" : "أضف إلى السلة"}
+              </button>
+              <p className="text-center text-sm text-black/60 mt-3">الدفع عند الاستلام · إرجاع خلال 14 يوم</p>
+            </div>
+          </div>
+          <section className="bg-white rounded-3xl p-5 mt-6">
+            <h2 className="font-black text-xl mb-1">اسأل بوت {selected.store} 🤖</h2>
+            <p className="text-sm text-black/60 mb-4">بيرد فوراً من بيانات منتجات المتجر، ولو معرفش يحوّلك للبائع.</p>
+            <div className="space-y-2 mb-4 max-h-64 overflow-y-auto">
+              {chat.map((m, i) => <div key={i} className={`p-3 rounded-2xl max-w-[85%] ${m.from === "me" ? "bg-bayyin text-white mr-auto" : "bg-cream"}`}>{m.text}</div>)}
+            </div>
+            <div className="flex gap-2">
+              <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => e.key === "Enter" && askBot()} placeholder="اسأل عن السعر أو الشحن أو الألوان..." className="grow border border-black/15 rounded-xl px-4 py-2 outline-none" />
+              <button onClick={askBot} className="bg-gold text-bayyin font-black px-5 rounded-xl">إرسال</button>
+            </div>
+          </section>
+        </div>}
+
+        {view === "cart" && <div>
+          <h1 className="font-black text-3xl mb-5">سلة التسوق</h1>
+          {cart.length === 0 ? <div className="bg-white rounded-3xl p-10 text-center">
+            <p className="text-6xl mb-3">🛒</p><p className="font-bold mb-4">السلة فاضية</p>
+            <button onClick={() => setView("home")} className="bg-bayyin text-white font-bold px-6 py-3 rounded-2xl">تصفح المنتجات</button>
+          </div> : <>
+            <div className="space-y-3 mb-5">
+              {cart.map((i, idx) => <div key={idx} className="bg-white rounded-2xl p-4 flex items-center gap-4 flex-wrap">
+                <span className="text-5xl">{i.product.emoji}</span>
+                <div className="grow min-w-40">
+                  <p className="font-bold">{i.product.name}</p>
+                  <p className="text-sm text-black/60">{i.product.store} · اللون: {i.color} · شامل الشحن</p>
+                  <p className="text-bayyin font-black">{money((i.product.price + i.product.shipping) * i.qty)}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button className="w-9 h-9 rounded-full bg-cream font-black" onClick={() => saveCart(cart.map((x, j) => j === idx ? { ...x, qty: Math.max(1, x.qty - 1) } : x))}>−</button>
+                  <span className="font-black w-6 text-center">{i.qty}</span>
+                  <button className="w-9 h-9 rounded-full bg-cream font-black" onClick={() => saveCart(cart.map((x, j) => j === idx ? { ...x, qty: Math.min(x.product.stock, x.qty + 1) } : x))}>+</button>
+                </div>
+                <button className="text-red-600 font-bold" onClick={() => saveCart(cart.filter((_, j) => j !== idx))}>حذف</button>
+              </div>)}
+            </div>
+            <div className="bg-white rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
+              <p className="font-black text-2xl">الإجمالي النهائي: <span className="text-bayyin">{money(total)}</span></p>
+              <button onClick={() => setView("checkout")} className="bg-bayyin text-white font-black px-8 py-3 rounded-2xl">إتمام الطلب</button>
+            </div>
+          </>}
+        </div>}
+
+        {view === "checkout" && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
+          <h1 className="font-black text-3xl mb-5">بيانات التوصيل</h1>
+          <div className="space-y-4">
+            <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="الاسم بالكامل" className="w-full border border-black/15 rounded-xl px-4 py-3 outline-none" />
+            <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="رقم الموبايل" inputMode="tel" className="w-full border border-black/15 rounded-xl px-4 py-3 outline-none" />
+            <select value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} className="w-full border border-black/15 rounded-xl px-4 py-3 bg-white">
+              {["أسيوط", "القاهرة", "المنيا", "سوهاج", "الإسكندرية", "الجيزة"].map(c => <option key={c}>{c}</option>)}
+            </select>
+            <input value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="العنوان بالتفصيل" className="w-full border border-black/15 rounded-xl px-4 py-3 outline-none" />
+            <div className="bg-cream rounded-2xl p-4 font-bold flex justify-between"><span>الدفع عند الاستلام للمندوب</span><span className="text-bayyin">{money(total)}</span></div>
+            <button onClick={placeOrder} className="w-full bg-bayyin text-white font-black py-3 rounded-2xl">تأكيد الطلب</button>
+          </div>
+        </div>}
+
+        {view === "tracking" && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
+          <p className="text-6xl text-center mb-3">🎉</p>
+          <h1 className="font-black text-3xl text-center mb-2">طلبك اتأكد يا {form.name || "بطل"}</h1>
+          <p className="text-center text-black/60 mb-6">رقم الطلب <b className="text-bayyin">{orderId}</b> · التوصيل إلى {form.city}</p>
+          <ol className="space-y-0">
+            {[["تم استلام الطلب", true], ["التاجر أكد الطلب", true], ["اتجهز للشحن", false], ["في الطريق إليك", false], ["اتسلم", false]].map(([label, done], i, arr) => (
+              <li key={i} className="flex gap-3">
+                <div className="flex flex-col items-center">
+                  <span className={`w-8 h-8 rounded-full grid place-items-center font-black ${done ? "bg-bayyin text-white" : "bg-cream text-black/40"}`}>{done ? "✓" : i + 1}</span>
+                  {i < arr.length - 1 && <span className={`w-1 h-10 ${done ? "bg-bayyin" : "bg-black/10"}`} />}
+                </div>
+                <p className={`font-bold pt-1 ${done ? "" : "text-black/40"}`}>{label}</p>
+              </li>
+            ))}
+          </ol>
+          <button onClick={() => setView("home")} className="w-full bg-gold text-bayyin font-black py-3 rounded-2xl mt-6">كمل تسوق</button>
+        </div>}
       </main>
-      <footer className="bg-bayyin text-white/80 text-center py-6 mt-10 font-semibold">بيّن © 2026 — السعر واضح من الأول</footer>
+      <footer className="bg-bayyin text-white/80 text-center py-6 font-semibold">بيّن © 2026 — السعر واضح من الأول</footer>
     </div>
   );
 }
