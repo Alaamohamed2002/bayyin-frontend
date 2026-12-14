@@ -32,30 +32,35 @@ function Shell() {
   const [cat, setCat] = useState("الكل");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
-  const selected = products.find(p => p.id === Number(params.id)) || null;
+  const selected = [...JSON.parse(localStorage.getItem("bayyin-products") || "[]"), ...products].find(p => p.id === Number(params.id)) || null;
   const [color, setColor] = useState("");
   const [cart, setCart] = useState<CartItem[]>(() => JSON.parse(localStorage.getItem("bayyin-cart") || "[]"));
   const [orderId, setOrderId] = useState("");
   const [chat, setChat] = useState<{ from: string; text: string }[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [form, setForm] = useState({ name: "", phone: "", city: "أسيوط", address: "" });
+  const [custom, setCustom] = useState<Product[]>(() => JSON.parse(localStorage.getItem("bayyin-products") || "[]"));
+  const [toast, setToast] = useState("");
+  const [newP, setNewP] = useState({ name: "", price: "", shipping: "50", stock: "10", category: "إلكترونيات", emoji: "🛍️" });
+  const allProducts = [...custom, ...products];
 
   const saveCart = (c: CartItem[]) => { setCart(c); localStorage.setItem("bayyin-cart", JSON.stringify(c)); };
   const addToCart = (p: Product, c?: string) => {
     const col = c || p.colors[0];
     const found = cart.find(i => i.product.id === p.id && i.color === col);
     saveCart(found ? cart.map(i => i === found ? { ...i, qty: Math.min(i.qty + 1, p.stock) } : i) : [...cart, { product: p, qty: 1, color: col }]);
+    setToast(`اتضاف «${p.name}» للسلة ✓`); setTimeout(() => setToast(""), 2500);
   };
   const total = cart.reduce((s, i) => s + (i.product.price + i.product.shipping) * i.qty, 0);
   const cartCount = cart.reduce((s, i) => s + i.qty, 0);
 
   const visible = useMemo(() => {
-    let list = products.filter(p => (cat === "الكل" || p.category === cat) && (p.name.includes(query) || p.store.includes(query)));
+    let list = allProducts.filter(p => (cat === "الكل" || p.category === cat) && (p.name.includes(query) || p.store.includes(query)));
     if (sort === "low") list = [...list].sort((a, b) => a.price + a.shipping - (b.price + b.shipping));
     if (sort === "high") list = [...list].sort((a, b) => b.price + b.shipping - (a.price + a.shipping));
     if (sort === "rating") list = [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [cat, query, sort]);
+  }, [cat, query, sort, custom]);
 
   const openProduct = (p: Product) => { setColor(p.colors[0]); setChat([{ from: "bot", text: `أهلاً بيك في ${p.store}، اسألني عن السعر أو الشحن أو الألوان.` }]); navigate(`/product/${p.id}`); window.scrollTo(0, 0); };
   const askBot = () => {
@@ -85,10 +90,10 @@ function Shell() {
           </button>
           <input value={query} onChange={e => { setQuery(e.target.value); if (location.pathname !== "/") navigate("/"); }} placeholder="ابحث عن منتج أو متجر..." className="order-3 w-full sm:order-none sm:w-auto sm:grow bg-white text-black rounded-xl px-4 py-2 outline-none" />
           <button onClick={() => navigate("/cart")} className="font-bold whitespace-nowrap">🛒 السلة {cartCount > 0 && <span className="bg-gold text-bayyin rounded-full px-2">{cartCount}</span>}</button>
-          <button className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap">بيع على بيّن</button>
+          <button onClick={() => navigate("/sell")} className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap">بيع على بيّن</button>
         </div>
         <nav className="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto text-sm font-bold">
-          {[["الرئيسية","/"],["السوق","/"],["السلة","/cart"],["إتمام الطلب","/checkout"]].map(([label,path]) => (
+          {[["الرئيسية","/"],["السوق","/"],["السلة","/cart"],["إتمام الطلب","/checkout"],["لوحة البائع","/sell"]].map(([label,path]) => (
             <button key={label} onClick={() => navigate(path)} className={`px-4 py-1.5 rounded-full whitespace-nowrap ${location.pathname === path ? "bg-gold text-bayyin" : "bg-white/10"}`}>{label}</button>
           ))}
         </nav>
@@ -198,6 +203,57 @@ function Shell() {
           </div>
         </div>}
 
+        
+        {location.pathname === "/sell" && <div>
+          <h1 className="font-black text-3xl mb-1">لوحة تحكم البائع</h1>
+          <p className="text-black/60 mb-5">متجر تك نوفا · القاهرة · ⭐ 4.8</p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            {[["إجمالي المبيعات","48,500 ج.م"],["عدد الطلبات","126 طلب"],["أرباح الشهر","12,340 ج.م"],["منتجاتك", String(allProducts.filter(p=>p.store==="متجر تك نوفا").length + custom.length)]].map(([l,v]) => (
+              <div key={l} className="bg-white rounded-2xl p-4"><p className="text-sm text-black/60 font-semibold">{l}</p><p className="font-black text-xl text-bayyin">{v}</p></div>
+            ))}
+          </div>
+          <div className="grid lg:grid-cols-2 gap-6">
+            <section className="bg-white rounded-3xl p-5">
+              <h2 className="font-black text-xl mb-4">أحدث الطلبات</h2>
+              <div className="space-y-3">
+                {[["#58291","سماعات بلوتوث","1,299 ج.م","قيد الشحن"],["#58288","ساعة ذكية","2,499 ج.م","جديد"],["#58275","سماعات بلوتوث","1,299 ج.م","مكتمل"]].map(([id,name,price,st]) => (
+                  <div key={id} className="flex items-center justify-between gap-2 bg-cream rounded-2xl p-3">
+                    <div><p className="font-bold">{name}</p><p className="text-sm text-black/60">طلب {id} · {price}</p></div>
+                    <span className="bg-gold/30 text-bayyin font-bold text-sm px-3 py-1 rounded-full">{st}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 mt-4 font-bold text-red-700">⚠️ تنبيه مخزون منخفض: سماعات بلوتوث — فاضل 3 قطع</div>
+            </section>
+            <section className="bg-white rounded-3xl p-5">
+              <h2 className="font-black text-xl mb-4">أضف منتج جديد بسعر معلن</h2>
+              <div className="space-y-3">
+                <input value={newP.name} onChange={e=>setNewP({...newP,name:e.target.value})} placeholder="اسم المنتج" className="w-full border border-black/15 rounded-xl px-4 py-3 outline-none" />
+                <div className="grid grid-cols-3 gap-2">
+                  <input value={newP.price} onChange={e=>setNewP({...newP,price:e.target.value})} placeholder="السعر" inputMode="numeric" className="border border-black/15 rounded-xl px-3 py-3 outline-none" />
+                  <input value={newP.shipping} onChange={e=>setNewP({...newP,shipping:e.target.value})} placeholder="الشحن" inputMode="numeric" className="border border-black/15 rounded-xl px-3 py-3 outline-none" />
+                  <input value={newP.stock} onChange={e=>setNewP({...newP,stock:e.target.value})} placeholder="المخزون" inputMode="numeric" className="border border-black/15 rounded-xl px-3 py-3 outline-none" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={newP.category} onChange={e=>setNewP({...newP,category:e.target.value})} className="border border-black/15 rounded-xl px-3 py-3 bg-white">
+                    {categories.slice(1).map((c: string)=><option key={c}>{c}</option>)}
+                  </select>
+                  <select value={newP.emoji} onChange={e=>setNewP({...newP,emoji:e.target.value})} className="border border-black/15 rounded-xl px-3 py-3 bg-white text-xl">
+                    {["🛍️","🎧","👟","👜","⌚","🧴","💡","👕","📱"].map(e=><option key={e}>{e}</option>)}
+                  </select>
+                </div>
+                <button onClick={() => {
+                  if (!newP.name || !Number(newP.price)) { alert("اكتب اسم المنتج وسعره"); return; }
+                  const prod: Product = { id: Date.now(), name: newP.name, store: "متجر تك نوفا", city: "القاهرة", category: newP.category, price: Number(newP.price), shipping: Number(newP.shipping)||0, stock: Number(newP.stock)||0, rating: 5, emoji: newP.emoji, colors: ["أساسي"], description: "منتج جديد من متجر تك نوفا بسعر نهائي معلن شامل الشحن." };
+                  const next=[prod,...custom]; setCustom(next); localStorage.setItem("bayyin-products", JSON.stringify(next));
+                  setNewP({...newP,name:"",price:""}); setToast("المنتج اتنشر في السوق ✓"); setTimeout(()=>setToast(""),2500);
+                }} className="w-full bg-bayyin text-white font-black py-3 rounded-2xl">انشر المنتج في السوق</button>
+                <button onClick={() => navigate("/")} className="w-full bg-gold text-bayyin font-black py-3 rounded-2xl">شوف منتجاتك في السوق</button>
+              </div>
+            </section>
+          </div>
+        </div>}
+
         {location.pathname.startsWith("/tracking/") && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
           <p className="text-6xl text-center mb-3">🎉</p>
           <h1 className="font-black text-3xl text-center mb-2">طلبك اتأكد يا {form.name || "بطل"}</h1>
@@ -216,6 +272,7 @@ function Shell() {
           <button onClick={() => navigate("/")} className="w-full bg-gold text-bayyin font-black py-3 rounded-2xl mt-6">كمل تسوق</button>
         </div>}
       </main>
+      {toast && <button onClick={() => navigate("/cart")} className="fixed bottom-5 right-5 left-5 sm:left-auto z-20 bg-bayyin text-white font-black px-6 py-4 rounded-2xl shadow-xl">{toast} — افتح السلة</button>}
       <footer className="bg-bayyin text-white/80 text-center py-6 font-semibold">بيّن © 2026 — السعر واضح من الأول</footer>
     </div>
   );
@@ -229,6 +286,7 @@ export default function App() {
       <Route path="/cart" element={<Shell />} />
       <Route path="/checkout" element={<Shell />} />
       <Route path="/tracking/:id" element={<Shell />} />
+      <Route path="/sell" element={<Shell />} />
       <Route path="*" element={<Shell />} />
     </Routes>
   );
