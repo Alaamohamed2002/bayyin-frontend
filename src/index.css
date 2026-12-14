@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@theme {
+  --color-bayyin: #0b3d2e;
+  --color-bayyin-light: #12503c;
+  --color-gold: #c9a24b;
+  --color-cream: #f7f3e9;
+  --font-sans: "Cairo", sans-serif;
+}
+body { font-family: var(--font-sans); background: var(--color-cream); color: #1a1a1a; }
