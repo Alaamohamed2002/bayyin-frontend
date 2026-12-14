@@ -100,7 +100,7 @@ function Shell() {
           <button onClick={() => navigate("/sell")} className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap text-sm sm:text-base">بيع على بيّن</button>
         </div>
         <nav className="hidden sm:flex max-w-6xl mx-auto px-4 pb-3 gap-2 text-sm font-bold">
-          {[["الرئيسية","/"],["المتاجر","/stores"],["السلة","/cart"],["طلباتي","/orders"],["لوحة البائع","/sell"],["دخول","/login"]].map(([label,path]) => (
+          {[["الرئيسية","/"],["المتاجر","/stores"],["السلة","/cart"],["طلباتي وتتبعها","/orders"],["لوحة البائع","/sell"],["دخول","/login"]].map(([label,path]) => (
             <button key={label} onClick={() => navigate(path)} className={`px-4 py-1.5 rounded-full whitespace-nowrap ${location.pathname === path ? "bg-gold text-bayyin" : "bg-white/10"}`}>{label}</button>
           ))}
         </nav>
@@ -186,12 +186,16 @@ function Shell() {
                   <span className="font-black w-6 text-center">{i.qty}</span>
                   <button className="w-9 h-9 rounded-full bg-cream font-black" onClick={() => saveCart(cart.map((x, j) => j === idx ? { ...x, qty: Math.min(x.product.stock, x.qty + 1) } : x))}>+</button>
                 </div>
-                <button className="text-red-600 font-bold" onClick={() => saveCart(cart.filter((_, j) => j !== idx))}>حذف</button>
+                <button className="bg-red-50 text-red-600 font-black px-4 py-2 rounded-xl border border-red-200" onClick={() => { saveCart(cart.filter((_, j) => j !== idx)); setToast("اتلغى المنتج من السلة"); setTimeout(() => setToast(""), 2000); }}>إلغاء من السلة ✕</button>
               </div>)}
             </div>
             <div className="bg-white rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
               <p className="font-black text-2xl">الإجمالي النهائي: <span className="text-bayyin">{money(total)}</span></p>
+              <div className="flex gap-2 flex-wrap">
+              <button onClick={() => saveCart([])} className="bg-red-50 text-red-600 border border-red-200 font-black px-5 py-3 rounded-2xl">إلغاء السلة كلها</button>
+              <button onClick={() => navigate("/orders")} className="bg-cream font-black px-5 py-3 rounded-2xl">تتبع طلباتي 📦</button>
               <button onClick={() => navigate("/checkout")} className="bg-bayyin text-white font-black px-8 py-3 rounded-2xl">إتمام الطلب</button>
+            </div>
             </div>
           </>}
         </div>}
