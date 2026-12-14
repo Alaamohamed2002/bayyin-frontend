@@ -32,7 +32,7 @@ function Shell() {
   const [cat, setCat] = useState("الكل");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
-  const selected = [...JSON.parse(localStorage.getItem("bayyin-products") || "[]"), ...products].find(p => p.id === Number(params.id)) || null;
+  const selected: Product | null = [...JSON.parse(localStorage.getItem("bayyin-products") || "[]"), ...products].find(p => p.id === Number(params.id)) || null;
   const [color, setColor] = useState("");
   const [cart, setCart] = useState<CartItem[]>(() => JSON.parse(localStorage.getItem("bayyin-cart") || "[]"));
   const [orderId, setOrderId] = useState("");
