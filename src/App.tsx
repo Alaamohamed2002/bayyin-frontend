@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
+import { Routes, Route, useNavigate, useParams, useLocation } from "react-router-dom";
 import { categories, products, type Product } from "./data/products";
 
-type View = "home" | "product" | "cart" | "checkout" | "tracking";
 interface CartItem { product: Product; qty: number; color: string }
 const money = (n: number) => n.toLocaleString("ar-EG") + " ج.م";
 
@@ -27,12 +27,12 @@ function Card({ p, onOpen, onAdd }: { p: Product; onOpen: () => void; onAdd: () 
   );
 }
 
-export default function App() {
-  const [view, setView] = useState<View>("home");
+function Shell() {
+  const navigate = useNavigate(); const params = useParams(); const location = useLocation();
   const [cat, setCat] = useState("الكل");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
-  const [selected, setSelected] = useState<Product | null>(null);
+  const selected = products.find(p => p.id === Number(params.id)) || null;
   const [color, setColor] = useState("");
   const [cart, setCart] = useState<CartItem[]>(() => JSON.parse(localStorage.getItem("bayyin-cart") || "[]"));
   const [orderId, setOrderId] = useState("");
@@ -57,7 +57,7 @@ export default function App() {
     return list;
   }, [cat, query, sort]);
 
-  const openProduct = (p: Product) => { setSelected(p); setColor(p.colors[0]); setChat([{ from: "bot", text: `أهلاً بيك في ${p.store}، اسألني عن السعر أو الشحن أو الألوان.` }]); setView("product"); window.scrollTo(0, 0); };
+  const openProduct = (p: Product) => { setColor(p.colors[0]); setChat([{ from: "bot", text: `أهلاً بيك في ${p.store}، اسألني عن السعر أو الشحن أو الألوان.` }]); navigate(`/product/${p.id}`); window.scrollTo(0, 0); };
   const askBot = () => {
     if (!selected || !chatInput.trim()) return;
     const q = chatInput; let a = "هحوّل سؤالك للبائع يرد عليك بنفسه.";
@@ -69,28 +69,33 @@ export default function App() {
   };
   const placeOrder = () => {
     if (!form.name || form.phone.length < 10 || !form.address) { alert("من فضلك املأ الاسم ورقم موبايل صحيح والعنوان"); return; }
-    setOrderId("BY-" + Math.floor(10000 + Math.random() * 90000)); saveCart([]); setView("tracking"); window.scrollTo(0, 0);
+    const id = "BY-" + Math.floor(10000 + Math.random() * 90000); setOrderId(id); saveCart([]); navigate(`/tracking/${id}`); window.scrollTo(0, 0);
   };
 
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-bayyin text-white sticky top-0 z-10 shadow">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
-          <button onClick={() => setView("home")} className="flex items-center gap-2 shrink-0">
+          <button onClick={() => navigate("/")} className="flex items-center gap-2 shrink-0">
             <span className="bg-gold text-bayyin font-black w-10 h-10 grid place-items-center rounded-xl">ب✓</span>
             <span className="leading-tight text-right">
               <span className="block font-black text-2xl">بيّن</span>
               <span className="block text-gold text-[11px] font-bold whitespace-nowrap">السعر واضح من الأول</span>
             </span>
           </button>
-          <input value={query} onChange={e => { setQuery(e.target.value); setView("home"); }} placeholder="ابحث عن منتج أو متجر..." className="order-3 w-full sm:order-none sm:w-auto sm:grow bg-white text-black rounded-xl px-4 py-2 outline-none" />
-          <button onClick={() => setView("cart")} className="font-bold whitespace-nowrap">🛒 السلة {cartCount > 0 && <span className="bg-gold text-bayyin rounded-full px-2">{cartCount}</span>}</button>
+          <input value={query} onChange={e => { setQuery(e.target.value); if (location.pathname !== "/") navigate("/"); }} placeholder="ابحث عن منتج أو متجر..." className="order-3 w-full sm:order-none sm:w-auto sm:grow bg-white text-black rounded-xl px-4 py-2 outline-none" />
+          <button onClick={() => navigate("/cart")} className="font-bold whitespace-nowrap">🛒 السلة {cartCount > 0 && <span className="bg-gold text-bayyin rounded-full px-2">{cartCount}</span>}</button>
           <button className="bg-gold text-bayyin font-bold px-3 py-2 rounded-xl whitespace-nowrap">بيع على بيّن</button>
         </div>
+        <nav className="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto text-sm font-bold">
+          {[["الرئيسية","/"],["السوق","/"],["السلة","/cart"],["إتمام الطلب","/checkout"]].map(([label,path]) => (
+            <button key={label} onClick={() => navigate(path)} className={`px-4 py-1.5 rounded-full whitespace-nowrap ${location.pathname === path ? "bg-gold text-bayyin" : "bg-white/10"}`}>{label}</button>
+          ))}
+        </nav>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 w-full grow">
-        {view === "home" && <>
+        {location.pathname === "/" && <>
           <section className="bg-bayyin text-white rounded-3xl p-5 sm:p-8 mb-6">
             <h1 className="font-black text-2xl sm:text-4xl mb-2">كل منتج بسعره النهائي، من غير «السعر على الخاص»</h1>
             <p className="text-white/80">السعر اللي شايفه هو اللي هتدفعه، شامل الشحن، والدفع عند الاستلام.</p>
@@ -111,8 +116,8 @@ export default function App() {
             </div>}
         </>}
 
-        {view === "product" && selected && <div>
-          <button onClick={() => setView("home")} className="font-bold text-bayyin mb-4">→ رجوع للسوق</button>
+        {location.pathname.startsWith("/product/") && selected && <div>
+          <button onClick={() => navigate("/")} className="font-bold text-bayyin mb-4">→ رجوع للسوق</button>
           <div className="grid md:grid-cols-2 gap-6">
             <div className="bg-white rounded-3xl h-72 grid place-items-center text-[9rem] relative">
               {selected.emoji}
@@ -131,7 +136,7 @@ export default function App() {
               <div className="flex gap-2 flex-wrap mb-5">
                 {selected.colors.map(c => <button key={c} onClick={() => setColor(c)} className={`px-4 py-2 rounded-full font-bold border ${color === c ? "bg-bayyin text-white" : "bg-white border-black/15"}`}>{c}</button>)}
               </div>
-              <button disabled={selected.stock === 0} onClick={() => { addToCart(selected, color); setView("cart"); }} className="w-full bg-bayyin text-white font-black py-3 rounded-2xl disabled:opacity-40">
+              <button disabled={selected.stock === 0} onClick={() => { addToCart(selected, color); navigate("/cart"); }} className="w-full bg-bayyin text-white font-black py-3 rounded-2xl disabled:opacity-40">
                 {selected.stock === 0 ? "نفد من المخزون" : "أضف إلى السلة"}
               </button>
               <p className="text-center text-sm text-black/60 mt-3">الدفع عند الاستلام · إرجاع خلال 14 يوم</p>
@@ -150,11 +155,11 @@ export default function App() {
           </section>
         </div>}
 
-        {view === "cart" && <div>
+        {location.pathname === "/cart" && <div>
           <h1 className="font-black text-3xl mb-5">سلة التسوق</h1>
           {cart.length === 0 ? <div className="bg-white rounded-3xl p-10 text-center">
             <p className="text-6xl mb-3">🛒</p><p className="font-bold mb-4">السلة فاضية</p>
-            <button onClick={() => setView("home")} className="bg-bayyin text-white font-bold px-6 py-3 rounded-2xl">تصفح المنتجات</button>
+            <button onClick={() => navigate("/")} className="bg-bayyin text-white font-bold px-6 py-3 rounded-2xl">تصفح المنتجات</button>
           </div> : <>
             <div className="space-y-3 mb-5">
               {cart.map((i, idx) => <div key={idx} className="bg-white rounded-2xl p-4 flex items-center gap-4 flex-wrap">
@@ -174,12 +179,12 @@ export default function App() {
             </div>
             <div className="bg-white rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
               <p className="font-black text-2xl">الإجمالي النهائي: <span className="text-bayyin">{money(total)}</span></p>
-              <button onClick={() => setView("checkout")} className="bg-bayyin text-white font-black px-8 py-3 rounded-2xl">إتمام الطلب</button>
+              <button onClick={() => navigate("/checkout")} className="bg-bayyin text-white font-black px-8 py-3 rounded-2xl">إتمام الطلب</button>
             </div>
           </>}
         </div>}
 
-        {view === "checkout" && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
+        {location.pathname === "/checkout" && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
           <h1 className="font-black text-3xl mb-5">بيانات التوصيل</h1>
           <div className="space-y-4">
             <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="الاسم بالكامل" className="w-full border border-black/15 rounded-xl px-4 py-3 outline-none" />
@@ -193,7 +198,7 @@ export default function App() {
           </div>
         </div>}
 
-        {view === "tracking" && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
+        {location.pathname.startsWith("/tracking/") && <div className="max-w-xl mx-auto bg-white rounded-3xl p-6">
           <p className="text-6xl text-center mb-3">🎉</p>
           <h1 className="font-black text-3xl text-center mb-2">طلبك اتأكد يا {form.name || "بطل"}</h1>
           <p className="text-center text-black/60 mb-6">رقم الطلب <b className="text-bayyin">{orderId}</b> · التوصيل إلى {form.city}</p>
@@ -208,10 +213,23 @@ export default function App() {
               </li>
             ))}
           </ol>
-          <button onClick={() => setView("home")} className="w-full bg-gold text-bayyin font-black py-3 rounded-2xl mt-6">كمل تسوق</button>
+          <button onClick={() => navigate("/")} className="w-full bg-gold text-bayyin font-black py-3 rounded-2xl mt-6">كمل تسوق</button>
         </div>}
       </main>
       <footer className="bg-bayyin text-white/80 text-center py-6 font-semibold">بيّن © 2026 — السعر واضح من الأول</footer>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Shell />} />
+      <Route path="/product/:id" element={<Shell />} />
+      <Route path="/cart" element={<Shell />} />
+      <Route path="/checkout" element={<Shell />} />
+      <Route path="/tracking/:id" element={<Shell />} />
+      <Route path="*" element={<Shell />} />
+    </Routes>
   );
 }
